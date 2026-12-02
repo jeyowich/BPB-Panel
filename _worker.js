@@ -31,6 +31,70 @@ export default {
      * @returns {Promise<Response>}
      */
     async fetch(request, env, ctx) {
+        // Arvione Zernio webhook endpoint
+        if (new URL(request.url).pathname === '/webhook') {
+            if (request.method !== 'POST') {
+                return new Response('OK', {
+                    status: 200,
+                    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+                });
+            }
+
+            const rawBody = await request.text();
+            let payload;
+
+            try {
+                payload = JSON.parse(rawBody);
+            } catch (e) {
+                return new Response('Invalid JSON', { status: 400 });
+            }
+
+            const event = String(payload.event || '').trim();
+
+            if (event === 'webhook.test') {
+                return new Response('OK', {
+                    status: 200,
+                    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+                });
+            }
+
+            if (
+                event !== 'post.platform.published' &&
+                event !== 'post.published' &&
+                event !== 'post.external.created'
+            ) {
+                return new Response('OK', {
+                    status: 200,
+                    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+                });
+            }
+
+            try {
+                const gasResponse = await fetch(
+                    'https://script.google.com/macros/s/AKfycbzdti_lBZ8ST9Yp5yZjGYPC6wZmrqjfqBorw5v6fWlsX1BEcKWturcvA2fXjydwwy8tLA/exec',
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: rawBody,
+                        redirect: 'follow'
+                    }
+                );
+
+                if (!gasResponse.ok) {
+                    return new Response('Forwarding failed: ' + gasResponse.status, {
+                        status: 502
+                    });
+                }
+
+                return new Response('OK', {
+                    status: 200,
+                    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+                });
+            } catch (e) {
+                return new Response('Forwarding error', { status: 502 });
+            }
+        }
+
         try {
             
             userID = env.UUID || userID;
